@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FleetConnect</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
+<link rel="preconnect" href="https://router.project-osrm.org" crossorigin>
+<link rel="preconnect" href="https://routing.openstreetmap.de" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand"><span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>FleetConnect</div>
+  <div class="menu" id="menu"></div>
+</aside>
+<div class="mainc">
+  <header>
+    <h1 id="title">Fleet Overview</h1>
+    <input id="search" type="search" placeholder="Search vehicles...">
+    <div class="actions">
+      <button class="ib" id="theme" aria-label="Switch light or dark mode"></button>
+      <button class="ib" id="bell" aria-label="Alerts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z"/><path d="M10 21h4"/></svg><em id="badge" hidden>0</em></button>
+      <button class="ib av" id="avatar" aria-label="Settings">AM</button>
+    </div>
+  </header>
+  <main>
+    <section class="view" id="view-overview">
+      <div class="cards">
+        <div class="sc"><small>Total Vehicles</small><b id="cT">00</b><span>Across all fleet</span></div>
+        <div class="sc"><small>Active Vehicles</small><b id="cA" class="g">00</b><span>Vehicles on an assignment</span></div>
+        <div class="sc"><small>Idle Vehicles</small><b id="cI" class="o">00</b><span>Vehicles without an assignment</span></div>
+        <div class="sc"><small>Active Alerts</small><b id="cL" class="r">00</b><span>Unresolved alerts</span></div>
+      </div>
+      <div class="card"><h3>Live Fleet Tracking</h3><p><span id="nveh">0 vehicles</span> · <span id="upd">Last update just now</span></p>
+        <div id="ovmap"><div class="mapwrap" id="mapwrap"><div id="map"></div><button class="focus" id="focus" aria-pressed="false"><span class="sw"></span>Focus on alerts</button><div id="hint" hidden></div><div id="detail" hidden><div id="dtabs" hidden></div><div id="dbody"></div></div></div></div></div>
+      <div class="rcard" id="recent"><h3>Recent activity</h3><p class="sub" id="recentsub">Latest events across the fleet</p>
+        <ul class="evl" id="evlist"></ul><button class="evtoggle" id="evmore" data-key="evmore" hidden></button></div>
+    </section>
+    <section class="view" id="view-live" hidden>
+      <div class="lt"><div><h2 class="h2">Needs attention</h2><ul id="list2"></ul></div><div id="ltmap"></div></div>
+    </section>
+    <section class="view" id="view-vehicles" hidden>
+      <button class="btn" id="vnew">+ Add vehicle</button>
+      <div id="vf" hidden>
+        <label>Number plate<input id="vp" placeholder="KA 01 AB 1234"></label>
+        <label>Model<input id="vm" placeholder="e.g. Tata Ace Gold"></label>
+        <label>Type<select id="vt"><option>Mini truck</option><option>Light truck</option><option>Pickup</option><option>Van</option><option>3-wheeler</option><option>Truck</option><option>Car</option></select></label>
+        <label>Fuel type<select id="vft"><option>Diesel</option><option>Petrol</option><option>CNG</option><option>Electric</option></select></label>
+        <label>Capacity (kg)<input id="vc" type="number" min="1" placeholder="750"></label>
+        <label>Driver name<input id="vd" placeholder="Driver name"></label>
+        <label>Driver phone<input id="vph" type="tel" placeholder="+91 00000 00000"></label>
+        <label>Current fuel (%)<input id="vfu" type="number" min="0" max="100" placeholder="100"></label>
+        <label>Odometer (km)<input id="vo" type="number" min="0" placeholder="0"></label>
+        <p class="err" id="verr"></p><button class="btn" id="vgo">Save vehicle</button>
+      </div>
+      <ul id="vlist"></ul></section>
+    <section class="view" id="view-jobs" hidden>
+      <button class="btn" id="jnew">+ New assignment</button>
+      <div id="jf" hidden>
+        <div class="fl">Vehicles (pick one or more)<div id="fv" class="vpick"></div></div>
+        <div class="fl">Start<div class="loc"><input id="in-start" placeholder="Search a place"><button class="mini" data-find="start">Search</button><button class="mini" data-pick="start">Map</button></div><ul class="res" id="rs-start"></ul></div>
+        <div class="fl">Destination<div class="loc"><input id="in-end" placeholder="Search a place"><button class="mini" data-find="end">Search</button><button class="mini" data-pick="end">Map</button></div><ul class="res" id="rs-end"></ul></div>
+        <label>Load per vehicle (kg)<input id="fl" type="number" min="0" placeholder="0"></label>
+        <p class="err" id="ferr"></p><button class="btn" id="fgo">Create assignment</button>
+      </div>
+      <ul id="jlist"></ul>
+    </section>
+    <section class="view" id="view-alerts" hidden></section>
+    <section class="view" id="view-analytics" hidden></section>
+    <section class="view" id="view-vdetail" hidden></section>
+    <section class="view" id="view-settings" hidden></section>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* ===== config ===== */
+/* Map + services config. Swap any URL for your own server later. */
+const CFG={
+  /* Backend URL. Open the page with ?demo to use the built-in mock instead, or ?api=https://your-backend to override. */
+  api:(()=>{const q=new URLSearchParams(location.search);
+    if(q.has('demo'))return '';
+    if(q.get('api'))return q.get('api');
+    return location.port==='8000'?location.origin:'http://localhost:8000'})(),
+  center:[12.9716,77.5946], zoom:12,                       // default map view: change to your city
+  tiles:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',   // free street map, no API key needed
+  fuelZoom:15,                                              // fuel stations show only at this zoom or closer
+  overpass:'https://overpass-api.de/api/interpreter?data=', // fuel station data
+  geocode:'https://nominatim.openstreetmap.org/search?format=json&limit=5&q=',  // place search
+  reverse:'https://nominatim.openstreetmap.org/reverse?format=json&',           // click-to-address
+  routes:['https://router.project-osrm.org/route/v1/driving/','https://routing.openstreetmap.de/routed-car/route/v1/driving/'] // road routing; both are asked at once, first answer wins
+};
+
+/* ===== mock stream (demo data) ===== */
+/* Mock fleet on real roads. Vehicles stay parked until an assignment is created, then drive its route.
+   BACKEND CONTRACT (Mock is used with ?demo; otherwise live.js talks to the backend):
+   telemetry  {id,name,plate,model,type,driver,phone,fuel,fuelType,consumption,engineTemp,load,cap,odo,status,aid,progress,lat,lon,speed,delay,idle,onRoute,ts}
+   assignment {id,vid,status:'In progress'|'Completed',progress:0-1,eta:minutes}   one message per vehicle on the assignment
+   alert      {id,vid,type,sev,ts,detail}   type: speeding|idle|route|delay|fuel   sev: high|med
+   clear      alertId
+   UI -> backend: Stream.addVehicle({plate,model,type,cap,fuelType,driver,phone,fuel,odo}) returns the new vehicle (backend should then stream its telemetry)
+   UI -> backend: Stream.assign({id,name,vids:[vehicleId,...],loads:{vehicleId:kg},start:{lat,lon,name},end:{lat,lon,name},pts:[[lat,lon]...],dist,dur}) */
+const SPEC=[['Tata Ace Gold','Mini truck',750,'Diesel',.9],['Mahindra Jeeto','Mini truck',700,'Diesel',.8],['Eicher Pro 2049','Light truck',2500,'Diesel',1.4],['Ashok Leyland Dost','Pickup',1250,'Diesel',1],['Tata Ace EV','Mini truck',600,'Electric',.7],['Maruti Eeco Cargo','Van',500,'Petrol',1.1],['Mahindra Bolero Pickup','Pickup',1400,'Diesel',1.1],['Piaggio Ape Xtra','3-wheeler',600,'CNG',.9],
+ ['Tata Intra V30','Pickup',1300,'Diesel',1],['Mahindra Supro','Mini truck',900,'Diesel',.9],['Eicher Pro 2095','Light truck',3500,'Diesel',1.5],['Tata Ace EV 1000','Mini truck',1000,'Electric',.7],['Maruti Super Carry','Mini truck',740,'Petrol',1],['Mahindra Treo Zor','3-wheeler',550,'Electric',.6],['Force Traveller Cargo','Van',1200,'Diesel',1.2]];
+const DRV=['Arjun K.','Meera S.','Ravi P.','Divya N.','Imran A.','Kavya R.','Suresh M.','Anita D.','Vikram H.','Neha B.','Rohit G.','Sana F.','Manoj T.','Lakshmi V.','Pranav J.'];
+const FUEL=[82,64,47,91,38,22,76,58,88,71,55,93,67,80,60];
+const hv=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+const build=pts=>{const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hv(pts[i-1],pts[i]));return{pts,cum,total:cum[cum.length-1]}};
+const at=(r,d)=>{let i=1;while(i<r.cum.length-1&&r.cum[i]<d)i++;const a=r.pts[i-1],b=r.pts[i],s=(d-r.cum[i-1])/((r.cum[i]-r.cum[i-1])||1);return[a[0]+(b[0]-a[0])*s,a[1]+(b[1]-a[1])*s]};
+
+const Mock={
+  veh:[],
+  demo:true,
+  assign(a){   // a.vids = every vehicle on this assignment; they all drive the same route
+    a.vids.forEach(id=>{const v=this.veh.find(x=>x.id===id);if(!v)return;
+      Object.assign(v,{aid:a.id,status:'En route',load:(a.loads&&a.loads[id])||0,route:build(a.pts),d:0,mode:'ok',idle:0,delay:0,off:0,left:0});
+      [v.lat,v.lon]=a.pts[0]})            // demo simplification: vehicle starts at the start point
+  },
+  ack(id){},
+  resolve(id){},
+  mk(o,i){return{id:o.id||'v'+Date.now()+i,name:o.name||'Vehicle '+String(i+1).padStart(2,'0'),plate:o.plate,model:o.model,type:o.type,cap:o.cap,fuelType:o.fuelType,rate:o.rate||({Electric:.7,CNG:.9,Petrol:1.1}[o.fuelType]||1),driver:o.driver,phone:o.phone||'+91 00000 00000',
+    fuel:o.fuel,odo:o.odo,consumption:o.consumption||({Electric:18,CNG:7.5,Petrol:11.5}[o.fuelType]||10),engineTemp:o.engineTemp||32,load:0,status:'Available',aid:null,route:null,d:0,speed:0,target:0,mode:'ok',left:0,idle:0,delay:0,off:0,custom:!!o.custom,
+    lat:o.lat,lon:o.lon}},
+  save(){try{localStorage.setItem('fp-vehicles',JSON.stringify(this.veh.filter(v=>v.custom).map(v=>({id:v.id,name:v.name,plate:v.plate,model:v.model,type:v.type,cap:v.cap,fuelType:v.fuelType,rate:v.rate,driver:v.driver,phone:v.phone,fuel:v.fuel,odo:v.odo,lat:v.lat,lon:v.lon,custom:true}))))}catch(e){}},
+  addVehicle(o){
+    const [c0,c1]=CFG.center,i=this.veh.length;
+    const v=this.mk({...o,custom:true,lat:c0+(Math.random()-.5)*.03,lon:c1+(Math.random()-.5)*.04},i);
+    this.veh.push(v);this.save();return v;
+  },
+  start(h){
+    const [c0,c1]=CFG.center,active={};let c=0;
+    this.veh=SPEC.map((s,i)=>this.mk({id:'v'+(i+1),name:null,plate:'KA 01 AB '+(1001+i*37),model:s[0],type:s[1],cap:s[2],fuelType:s[3],rate:s[4],driver:DRV[i],fuel:FUEL[i],odo:12000+i*9300,lat:c0+((i%4)-1.5)*.012,lon:c1+(Math.floor(i/4)-1.5)*.02},i));
+    try{JSON.parse(localStorage.getItem('fp-vehicles')||'[]').forEach(o=>this.veh.push(this.mk(o,this.veh.length)))}catch(e){}
+    setInterval(()=>{
+      c++;
+      if(c%45===0){const p=this.veh.filter(v=>v.aid&&v.mode==='ok'&&!v.off);if(p.length){const v=p[Math.random()*p.length|0],k=Math.random();
+        if(k<.4){v.mode='idle';v.left=90}else if(k<.7){v.mode='fast';v.left=30}else v.off=25}}
+      this.veh.forEach(v=>{
+        const ts=Date.now();
+        if(v.aid){
+          if(v.left>0&&--v.left===0)v.mode='ok';
+          if(v.off>0)v.off--;
+          // REAL TIME: 1 tick = 1 second. Speed eases toward a target (like real acceleration), distance = speed x 1 s.
+          if(v.mode==='ok'&&(!v.target||c%12===0))v.target=36+Math.random()*14;
+          const dry=v.fuel<=0;
+          const tg=dry||v.mode==='idle'?0:v.mode==='fast'?90:v.target;
+          v.speed+=Math.max(-8,Math.min(4,tg-v.speed));
+          if(dry||v.speed<.5)v.speed=0;                    // empty tank: the vehicle stops
+          const running=v.speed>0||v.mode==='idle';
+          v.engineTemp=running?Math.max(82,Math.min(105,82+(v.speed>70?8:0)+(v.mode==='idle'?3:0)+(Math.random()*2-1))):Math.max(32,v.engineTemp-1);
+          v.consumption=v.fuelType==='Electric'?18+(v.speed>60?4:0)+(v.mode==='idle'?-3:0)
+            :v.fuelType==='CNG'?7.5+(v.mode==='idle'?1.5:0)+(v.speed>70?1.2:0)
+            :(v.fuelType==='Petrol'?11.5:10)+(v.mode==='idle'?3:0)+(v.speed>70?1.5:0);
+          v.status=dry?'Out of fuel':'En route';
+          const step=v.speed/3.6;                          // metres moved in 1 second
+          v.d=Math.min(v.route.total,v.d+step);v.fuel=Math.max(0,v.fuel-step/1000*v.rate);v.odo+=step/1000;
+          v.idle=v.speed?0:v.idle+1;v.delay=v.speed?Math.max(0,v.delay-.005):v.delay+1/60;   // minutes
+          [v.lat,v.lon]=at(v.route,v.d);if(v.off)v.lat+=.006;
+          h.assignment({id:v.aid,vid:v.id,status:'In progress',progress:v.d/v.route.total,eta:(v.route.total-v.d)/(43/3.6)/60});
+          if(v.d>=v.route.total){h.assignment({id:v.aid,vid:v.id,status:'Completed',progress:1,eta:0});Object.assign(v,{aid:null,status:'Available',load:0,route:null,mode:'ok',speed:0,target:0,delay:0,idle:0,off:0});if(v.custom)this.save()}
+        }
+        h.telemetry({id:v.id,name:v.name,plate:v.plate,model:v.model,type:v.type,driver:v.driver,phone:v.phone,fuel:v.fuel,fuelType:v.fuelType,consumption:v.consumption,engineTemp:Math.round(v.engineTemp),load:v.load,cap:v.cap,odo:v.odo,status:v.status,aid:v.aid,progress:v.route?v.d/v.route.total:0,lat:v.lat,lon:v.lon,speed:Math.round(v.speed),delay:v.delay,idle:v.idle/60,onRoute:!v.off,ts});
+        const rules={
+          speeding:[v.speed>80,'high','Speed '+Math.round(v.speed)+' km/h, limit 80'],
+          idle:[!!v.aid&&v.fuel>0&&v.idle>=60,'med','Stopped with engine on'],
+          route:[v.off>0,'high','Off the planned route'],
+          delay:[v.delay>1,'med','Over 1 min behind ETA'],
+          fuel:[v.fuel<15,'high','Fuel low: '+Math.round(v.fuel)+'%']};
+        for(const k in rules){const id=v.id+':'+k,[on,sev,detail]=rules[k];
+          if(on&&active[id]?.detail!==detail){const t0=active[id]?.ts||ts;active[id]={detail,ts:t0};h.alert({id,vid:v.id,type:k,sev,ts:t0,detail})}
+          else if(!on&&active[id]){delete active[id];h.clear(id)}}
+      });
+    },1000);
+  }
+};
+
+/* live stream lives in live.js (backend connection) */
+</script>
+<script src="live.js"></script>
+<script src="app.js"></script>
+<script>
+/* ===== alert center ===== */
+/* Alert Center: live summary cards, alert queue, acknowledge and resolve */
+S.log=[];            // every alert occurrence in this session, including resolved ones
+S.done=new Map();    // resolved by the dispatcher while the problem is still going on: key -> start time
+S.alSel=null;        // selected row
+const BUSY=new Set(),FAIL=new Set();
+let ALN=0;
+const SEV={high:'High',med:'Medium',low:'Low'},STAT={open:'Open',ack:'Acknowledged',resolved:'Resolved'};
+
+/* ---- records ---- */
+function logAlert(a,old){
+  let r=old&&old.rec;
+  if(!r){r={no:++ALN,key:a.id,status:a.ack?'ack':'open',ackAt:null,resAt:null,by:null};S.log.push(r);
+    if(S.log.length>1000){const i=S.log.findIndex(x=>x.status==='resolved');if(i>=0)S.log.splice(i,1)}}
+  Object.assign(r,{vid:a.vid,type:a.type,sev:a.sev,ts:a.ts,detail:a.detail});
+  a.rec=r;if(old)a.ack=old.ack;
+}
+function closeRec(r,by){if(r.status==='resolved')return;r.status='resolved';r.resAt=Date.now();r.by=by}
+async function ackAlert(key){
+  const a=S.alerts.get(key);if(!a||a.ack)return;
+  const r=a.rec;await (Stream.ack&&Stream.ack(key));
+  const cur=S.alerts.get(key);a.ack=true;if(cur&&cur.rec===r)cur.ack=true;
+  if(r.status==='open'){r.status='ack';r.ackAt=Date.now();logEv(r.vid,'Alert acknowledged · '+(T[r.type]?.n||r.type),'info')}
+  list();detail();
+}
+async function resolveAlert(r){
+  if(r.status==='resolved')return;
+  await (Stream.resolve&&Stream.resolve(r.key));
+  const a=S.alerts.get(r.key),still=a&&a.rec===r;
+  if(r.by!=='dispatcher'){r.status='resolved';r.resAt=Date.now();r.by='dispatcher';logEv(r.vid,'Alert resolved · '+(T[r.type]?.n||r.type),'info')}
+  if(still){S.done.set(r.key,a.ts);S.alerts.delete(r.key)}   // stays closed until the problem ends
+  list();detail();
+}
+
+/* ---- page ---- */
+const demo=!!Stream.demo;
+$('#view-alerts').innerHTML=`<div class="ac">
+  <p class="ac-sub">Review, acknowledge and resolve events ${demo?'generated by simulated telemetry':'from live telemetry'}</p>
+  <div class="ac-cards">
+    <div class="ac-card"><small>OPEN ALERTS</small><b id="acOpen" class="red">00</b><span>Awaiting action</span></div>
+    <div class="ac-card"><small>ACKNOWLEDGED</small><b id="acAck" class="yellow">00</b><span>Being investigated</span></div>
+    <div class="ac-card"><small>RESOLVED TODAY</small><b id="acRes" class="green">00</b><span id="acResSub">Closed by dispatcher</span></div>
+    <div class="ac-card"><small>AVG RESPONSE</small><b id="acAvg">—</b><span>${demo?'Simulated response time':'Time to first action'}</span></div>
+  </div>
+  <div class="ac-panel">
+    <h3>Alert queue</h3><p>Newest alerts first${demo?' · All events are synthetic':''}</p>
+    <div class="ac-scroll"><table class="ac-table"><thead><tr><th>ALERT ID</th><th>TIME</th><th>VEHICLE</th><th>ALERT TYPE</th><th>SEVERITY</th><th>STATUS</th></tr></thead><tbody id="acRows"></tbody></table></div>
+    <div class="ac-bar"><div id="acSel" aria-live="polite"></div><div class="ac-btns"><button id="acMapBtn" class="ac-map">View on map</button><button id="acAckBtn" class="ac-ack">Acknowledge</button><button id="acResBtn" class="ac-res">Resolve</button></div></div>
+  </div></div>`;
+
+const alId=r=>'ALT-'+String(r.no).padStart(3,'0');
+const alVeh=r=>S.veh[r.vid]?.name||r.vid;
+const alType=r=>T[r.type]?.n||r.type;
+const setText=(s,t)=>{const e=$(s);if(e.textContent!==t)e.textContent=t};
+const dur=ms=>{const s=Math.round(ms/1000);return s<60?s+'s':Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s'};
+
+function alertCenter(){
+  const rows=S.log.filter(r=>P.prefs[r.type]!==false).sort((x,y)=>(y.ts-x.ts)||(y.no-x.no));
+  const p=n=>String(n).padStart(2,'0'),count=s=>rows.filter(r=>r.status===s).length;
+  const today=new Date().toDateString(),res=rows.filter(r=>r.resAt&&new Date(r.resAt).toDateString()===today),auto=res.filter(r=>r.by==='auto').length;
+  const times=rows.map(r=>{const t=r.ackAt||(r.by==='dispatcher'?r.resAt:null);return t?Math.max(0,t-r.ts):null}).filter(t=>t!==null);
+  setText('#acOpen',p(count('open')));setText('#acAck',p(count('ack')));setText('#acRes',p(res.length));
+  setText('#acResSub',auto?`${res.length-auto} by dispatcher · ${auto} cleared automatically`:'Closed by dispatcher');
+  setText('#acAvg',times.length?dur(times.reduce((a,b)=>a+b,0)/times.length):'—');
+  let sel=rows.find(r=>r.no===S.alSel);
+  if(!sel){sel=rows.find(r=>r.status!=='resolved')||rows[0];S.alSel=sel?sel.no:null}
+  setHTML($('#acRows'),rows.length?rows.map(r=>`<tr data-no="${r.no}" data-key="row:${r.no}" tabindex="0" aria-selected="${r===sel}" class="${r===sel?'on':''}">
+    <td class="id">${alId(r)}</td><td>${fmt(r.ts)}</td><td><button class="ac-veh" data-map="${esc(r.vid)}" data-key="map:${r.no}" title="View on map">${esc(alVeh(r))}</button></td>
+    <td>${esc(alType(r))}</td><td><span class="pill ${r.sev==='high'?'high':r.sev==='med'?'med':'mut'}">${esc(SEV[r.sev]||r.sev)}</span></td><td><span class="pill ${{open:'high',ack:'med',resolved:''}[r.status]}">${STAT[r.status]}</span></td></tr>`).join(''):'<tr class="none"><td colspan="6">All clear. No alerts yet.</td></tr>');
+  alertBar(sel);
+}
+function alertBar(r){
+  const a=$('#acAckBtn'),x=$('#acResBtn'),busy=r&&BUSY.has(r.no),failed=r&&FAIL.has(r.no);
+  setText('#acSel',r?`Selected: ${alId(r)} · ${alVeh(r)} · ${alType(r)}: ${r.detail}${failed?' — could not save, please try again':''}`:'No alert selected');
+  $('#acMapBtn').disabled=!r||!S.veh[r.vid];
+  a.disabled=!r||r.status!=='open'||busy;x.disabled=!r||r.status==='resolved'||busy;
+}
+const selected=()=>S.log.find(r=>r.no===S.alSel);
+async function act(fn){
+  const r=selected();if(!r||BUSY.has(r.no))return;
+  BUSY.add(r.no);FAIL.delete(r.no);alertBar(r);
+  try{await fn(r)}catch(e){FAIL.add(r.no)}
+  BUSY.delete(r.no);alertCenter();
+}
+$('#acMapBtn').onclick=()=>{const r=selected();if(r){select(r.vid,null);go('live')}};
+$('#acAckBtn').onclick=()=>act(r=>ackAlert(r.key));
+$('#acResBtn').onclick=()=>act(resolveAlert);
+$('#acRows').addEventListener('click',e=>{
+  const m=e.target.closest('[data-map]');
+  if(m){select(m.dataset.map,null);go('live');return}
+  const tr=e.target.closest('[data-no]');if(tr){S.alSel=+tr.dataset.no;alertCenter()}});
+$('#acRows').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[data-no]')){e.preventDefault();e.target.click()}});
+setInterval(()=>{if(S.view==='alerts')alertCenter()},30000);   // keeps "today" correct after midnight
+
+/* ===== analytics ===== */
+/* Analytics: every number comes from live fleet data collected since the page was opened */
+const AN={trips:[],seen:new Set(),hours:new Map(),evals:0,flagged:0,top:null};
+const CENTRAL_KM=3;     // destinations this close to CFG.center count as "Central Zone"
+const SPEED_LIMIT_ALERT='speeding';
+const ZONES=['North','South','East','West','Central'];
+function zoneOf(p){
+  const [la,lo]=CFG.center,y=(p.lat-la)*111,x=(p.lon-lo)*111*Math.cos(la*Math.PI/180);
+  if(Math.hypot(x,y)<=CENTRAL_KM)return'Central';
+  return Math.abs(x)>Math.abs(y)?(x>0?'East':'West'):(y>0?'North':'South');
+}
+const hourStart=t=>new Date(t).setMinutes(0,0,0);
+function sample(){     // busiest moment of each hour
+  const vs=Object.values(S.veh);if(!vs.length)return;
+  const h=hourStart(Date.now()),n=vs.filter(v=>v.aid).length;
+  AN.hours.set(h,Math.max(n,AN.hours.get(h)||0));
+}
+
+/* collect data as it arrives (also while other pages are open) */
+const onTelemetry=H.telemetry,onAssignment=H.assignment;
+H.telemetry=t=>{
+  onTelemetry(t);
+  const mine=[...S.alerts.values()].filter(a=>a.vid===t.id);
+  if(t.aid){AN.evals++;if(mine.length)AN.flagged++}
+  if(mine.some(a=>a.type===SPEED_LIMIT_ALERT)&&(!AN.top||t.speed>AN.top.speed))AN.top={vid:t.id,speed:t.speed};
+  sample();
+};
+H.assignment=m=>{
+  const a=S.asg.get(m.id),k=m.id+'/'+m.vid;
+  if(a&&m.status==='Completed'&&!AN.seen.has(k)){AN.seen.add(k);AN.trips.push({ts:Date.now(),zone:zoneOf(a.end)})}   // one delivery per vehicle
+  onAssignment(m);
+};
+
+/* ---- page ---- */
+const ANTYPES={speeding:['Speed','yellow'],route:['Route deviation','orange'],fuel:['Low fuel','green'],delay:['Running late','red'],idle:['Idling','grey']};
+const anCard=(id,label,color)=>`<div class="ac-card"><small>${label}</small><b id="${id}" class="${color}">—</b><span id="${id}s"></span></div>`;
+$('#view-analytics').innerHTML=`<div class="an">
+  <p class="ac-sub">Fleet utilization, delivery performance and alert trends · ${Stream.demo?'Demo data':'Live data'}</p>
+  <div class="ac-cards">${anCard('anUse','FLEET UTILIZATION','green')}${anCard('anDel','DELIVERIES TODAY','')}${anCard('anSpd','AVG. SPEED','orange')}${anCard('anRate','ALERT RATE','yellow')}</div>
+  <div class="ac-cards">${anCard('anIdle','IDLE MINUTES','')}${anCard('anRaised','ALERTS RAISED','')}${anCard('anDone','ASSIGNMENTS DONE','')}${anCard('anFuel','AVERAGE FUEL','')}</div>
+  <div class="an-grid">
+    <section class="an-panel"><h3>Vehicle activity</h3><p>Peak active vehicle count by hour</p><div id="anHours" class="an-chart"></div></section>
+    <section class="an-panel"><h3>Alert distribution</h3><p>By alert category</p><div id="anDist"></div></section>
+    <section class="an-panel"><h3>Service area performance</h3><p>Completed deliveries by operating zone</p><div id="anZones"></div></section>
+    <section class="an-panel"><h3>Operational insights</h3><p>Generated from ${Stream.demo?'simulated':'live'} fleet activity</p><ul id="anTips" class="an-tips"></ul></section>
+  </div></div>`;
+
+const anRow=(label,pct,color,value)=>`<div class="an-row"><span>${esc(label)}</span><div class="an-trk"><i class="${color}" style="width:${Math.max(0,Math.min(100,pct)).toFixed(1)}%"></i></div><b>${value}</b></div>`;
+const times=n=>n===1?'once':n+' times';
+
+function analytics(){
+  sample();
+  const vs=Object.values(S.veh),active=vs.filter(v=>v.aid),moving=vs.filter(v=>v.speed>0),name=id=>S.veh[id]?.name||id;
+  const today=new Date().toDateString(),trips=AN.trips.filter(x=>new Date(x.ts).toDateString()===today);
+  const card=(id,v,s)=>{setText('#'+id,String(v));setText('#'+id+'s',s)};
+  card('anUse',vs.length?Math.round(active.length/vs.length*100)+'%':'—',`${active.length} of ${vs.length} vehicles active`);
+  card('anDel',trips.length,'Completed trips, counted per vehicle');
+  card('anSpd',moving.length?Math.round(moving.reduce((s,v)=>s+v.speed,0)/moving.length)+' km/h':'—','Moving vehicles only');
+  card('anRate',AN.evals?(AN.flagged/AN.evals*100).toFixed(1)+'%':'—','Active-vehicle readings with an alert');
+
+  const asg=[...S.asg.values()],raisedTotal=Object.values(S.raised).reduce((x,y)=>x+y,0);
+  card('anIdle',Math.round(S.idle),'While on assignment');
+  card('anRaised',raisedTotal,'This session');
+  card('anDone',asg.filter(x=>x.status==='Completed').length+' / '+asg.length,'Completed / created');
+  card('anFuel',vs.length?Math.round(vs.reduce((x,v)=>x+v.fuel,0)/vs.length)+'%':'—','Across the fleet');
+
+  /* last 8 hours, ending with the current one; hours with no data stay empty */
+  const now=hourStart(Date.now()),hrs=Array.from({length:8},(_,i)=>now-(7-i)*3600000),max=Math.max(1,...hrs.map(h=>AN.hours.get(h)||0));
+  setHTML($('#anHours'),hrs.map(h=>{const n=AN.hours.get(h),l=new Date(h).getHours()+'h';
+    return`<div class="an-col" title="${l}: ${n===undefined?'no data':n+' active'}"><div><em>${n===undefined?'':n}</em><i style="height:${n?(n/max*85).toFixed(1):0}%"></i></div><span>${l}</span></div>`}).join(''));
+
+  const raised=Object.entries(S.raised),total=raised.reduce((s,x)=>s+x[1],0);
+  const keys=[...new Set([...Object.keys(ANTYPES),...Object.keys(S.raised)])].sort((a,b)=>(S.raised[b]||0)-(S.raised[a]||0));
+  setHTML($('#anDist'),keys.map(k=>{const [l,c]=ANTYPES[k]||[T[k]?.n||k,'grey'],p=total?(S.raised[k]||0)/total*100:0;return anRow(l,p,c,(S.raised[k]||0)+' · '+Math.round(p)+'%')}).join(''));
+
+  const zn=ZONES.map(z=>[z,trips.filter(x=>x.zone===z).length]),top=Math.max(1,...zn.map(z=>z[1]));
+  setHTML($('#anZones'),zn.map(([z,n])=>anRow(z+' Zone',n/top*100,'orange',n)).join(''));
+
+  const tips=[];
+  tips.push(AN.top?`${name(AN.top.vid)} had the highest speed event: ${Math.round(AN.top.speed)} km/h.`:'No speeding events so far.');
+  const off=S.log.filter(r=>r.type==='route'),last=off[off.length-1];
+  const best=zn.reduce((a,b)=>b[1]>a[1]?b:a);
+  tips.push(last?`${name(last.vid)} went off route. Off-route events so far: ${off.length}.`
+    :best[1]?`${best[0]} Zone has the most completed deliveries (${best[1]}).`:'No route deviations or completed deliveries yet.');
+  const stopped=active.filter(v=>v.speed===0);
+  tips.push(stopped.length===1?`${name(stopped[0].id)} is on an assignment but stopped right now.`
+    :stopped.length?`${stopped.length} assigned vehicles are stopped right now.`
+    :`${vs.length-active.length} vehicle${vs.length-active.length===1?' has':'s have'} no assignment right now.`);
+  setHTML($('#anTips'),tips.map(t=>`<li>${esc(t)}</li>`).join(''));
+}
+setInterval(()=>{sample();if(S.view==='analytics')analytics()},5000);
+
+/* ===== live map ===== */
+/* Live map: detailed streets, theme-matched tiles, fuel stations at close zoom */
+const M=L.map('map',{zoomControl:false,attributionControl:false}).setView(CFG.center,CFG.zoom);
+L.control.zoom({position:'topright'}).addTo(M);                      // zoom buttons on the right (clear of "Focus on alerts")
+L.control.attribution({prefix:false,position:'bottomright'}).addTo(M);
+L.tileLayer(CFG.tiles,{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(M);   // free street map, no key needed
+const MK={},RT={},PIN={};
+const vIcon=(v,c)=>L.divIcon({className:'',html:`<div class="mk ${c}">${esc(String(v.name).slice(-2))}</div>`,iconSize:[30,30],iconAnchor:[15,15]});
+const pinIcon=l=>L.divIcon({className:'',html:`<div class="pin">${l}</div>`,iconSize:[24,24],iconAnchor:[12,12]});
+function mapVeh(t){
+  if(MK[t.id])MK[t.id].setLatLng([t.lat,t.lon]);
+  else{MK[t.id]=L.marker([t.lat,t.lon],{icon:vIcon(t,'')}).addTo(M).on('click',()=>select(t.id));mapPaint()}
+}
+function mapPaint(){for(const id in MK){const s=sevOf(id);MK[id].setIcon(vIcon(S.veh[id],s+(S.sel===id?' sel':'')+(S.focus&&!s&&S.sel!==id?' dim':'')))}}
+function setPin(w,p){if(PIN[w])M.removeLayer(PIN[w]);PIN[w]=L.marker([p.lat,p.lon],{icon:pinIcon(w==='start'?'A':'B')}).addTo(M)}
+function clearPins(){for(const w in PIN){M.removeLayer(PIN[w]);delete PIN[w]}}
+function drawRoute(a,fit=true){
+  const l=L.polyline(a.pts,{color:'#f7d569',weight:4});
+  RT[a.id]=L.layerGroup([L.polyline(a.pts,{color:'#0a0a0a',weight:8,opacity:.8}),l,L.marker([a.start.lat,a.start.lon],{icon:pinIcon('A')}),L.marker([a.end.lat,a.end.lon],{icon:pinIcon('B')})]).addTo(M);
+  if(fit)M.fitBounds(l.getBounds(),{padding:[40,40]});
+}
+function dropRoute(id){if(RT[id])M.removeLayer(RT[id]);delete RT[id]}
+M.on('click',e=>{if(S.pick)placePick(e.latlng);else select(null)});
+
+/* Fuel stations: loaded for the visible area, only when zoomed in close */
+const FSTN={layer:L.layerGroup(),seen:new Set(),box:null,t:0};
+const fuelIcon=()=>L.divIcon({className:'',html:'<div class="fs"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M6.500 8h5M14 9h2a2 2 0 0 1 2 2v5a1.500 1.500 0 0 0 3 0V8l-3-3"/></svg></div>',iconSize:[26,26],iconAnchor:[13,13]});
+async function fuelLoad(){
+  if(M.getZoom()<CFG.fuelZoom){if(M.hasLayer(FSTN.layer))M.removeLayer(FSTN.layer);return}
+  if(!M.hasLayer(FSTN.layer))FSTN.layer.addTo(M);
+  if(FSTN.box&&FSTN.box.contains(M.getBounds()))return;
+  const b=M.getBounds().pad(.4),q=`[out:json][timeout:15];nwr["amenity"="fuel"](${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()});out center 150;`;
+  try{
+    const j=await (await fetch(CFG.overpass+encodeURIComponent(q))).json();
+    (j.elements||[]).forEach(e=>{const id=e.type+e.id,la=e.lat??(e.center&&e.center.lat),lo=e.lon??(e.center&&e.center.lon);
+      if(FSTN.seen.has(id)||la==null)return;FSTN.seen.add(id);
+      const t=e.tags||{},n=esc(t.name||t.brand||'Fuel station');
+      L.marker([la,lo],{icon:fuelIcon(),zIndexOffset:-500}).bindPopup(`<b>${n}</b>${t.brand&&t.name&&t.brand!==t.name?'<br>'+esc(t.brand):''}`).addTo(FSTN.layer)});
+    FSTN.box=b;
+  }catch(e){}
+}
+M.on('moveend',()=>{clearTimeout(FSTN.t);FSTN.t=setTimeout(fuelLoad,400)});
+
+/* keep the map filled whenever its box changes size or moves between pages */
+if(window.ResizeObserver)new ResizeObserver(()=>M.invalidateSize()).observe(document.getElementById('map'));
+window.addEventListener('load',()=>M.invalidateSize());
+
+/* ===== vehicles + assignments ===== */
+/* Vehicles tab + Assignments (form, place search, road routing) */
+const bar=(l,p,c,t)=>`<div class="bar"><small>${l}<span>${t}</span></small><div class="trk"><i class="${c}" style="width:${Math.max(0,Math.min(100,p))}%"></i></div></div>`;
+const short=n=>n.split(',').slice(0,2).join(',');
+let q=0;const tick=()=>{if(q)return;q=setTimeout(()=>{q=0;vlist();jlist();if(S.view==='analytics')analytics();if(S.view==='vdetail')vdetail();if(S.view==='overview')recent()},900)};
+
+function vlist(){
+  setHTML($('#vlist'),Object.values(S.veh).filter(v=>!S.q||(v.name+v.plate+v.driver+v.model).toLowerCase().includes(S.q)).map(v=>{const s=sevOf(v.id);
+    return`<li class="vc" data-v="${esc(v.id)}" data-key="${esc(v.id)}" tabindex="0" role="button"><div class="vh"><span class="plate">${esc(v.plate)}</span><span class="pill ${s||(v.aid?'':'mut')}">${s?'Needs attention':esc(v.status)}</span></div>
+    <b>${esc(v.name)}</b><span class="sub">${esc(v.model)} · ${esc(v.type)} · ${esc(v.driver)}</span>
+    ${bar('Fuel',v.fuel,v.fuel<15?'bad':'ok',Math.round(v.fuel)+'% · '+esc(v.fuelType))}${bar('Load',v.load/v.cap*100,'',esc(v.load+' / '+v.cap)+' kg')}
+    <div class="vfoot"><span class="sub">Odometer ${Math.round(v.odo).toLocaleString()} km${v.aid?' · '+Math.round(v.speed)+' km/h':''}</span><button class="more" data-more="${esc(v.id)}" data-key="more:${esc(v.id)}" aria-label="More details for ${esc(v.name)}">More ›</button></div></li>`}).join(''));
+}
+let JSIG=null;
+const jStatus=x=>`<span class="pill ${x.status==='Completed'?'mut':''}">${x.status==='Completed'?'Completed':x.status==='Assigned'?'Starting':'In progress'}</span>`;
+const jProgress=x=>bar(x.vids.length+' vehicle'+(x.vids.length>1?'s':''),x.progress*100,'',x.status==='Completed'?'Done':(x.eta<1?'< 1 min':Math.round(x.eta)+' min')+' left · arrives '+fmt(Date.now()+x.eta*60000));
+function jlist(){
+  const a=[...S.asg.values()].filter(x=>x.status!=='Completed').reverse();   // finished assignments leave this list (they still count in Analytics and show in Recent activity)
+  const info=i=>S.veh[i]||{name:i,plate:''};
+  const sig=JSON.stringify([PEND>0,a.map(x=>[x.id,x.vids.map(i=>[i,info(i).name,info(i).plate])])]);
+  if(sig===JSIG){a.forEach(x=>{const li=[...$('#jlist').children].find(n=>n.dataset.a===x.id);if(!li)return;
+      setHTML(li.querySelector('.jstat'),jStatus(x));setHTML(li.querySelector('.jprog'),jProgress(x))});return}
+  JSIG=sig;
+  setHTML($('#jlist'),a.length?a.map(x=>{
+    const tot=x.vids.reduce((s,i)=>s+((x.loads&&x.loads[i])||0),0);
+    const plates=x.vids.map(i=>{const v=info(i);return`<button class="plate" data-jv="${esc(i)}" data-key="${esc(x.id+'/'+i)}" title="View ${esc(v.name)}">${esc(String(v.name).slice(-2))} · ${esc(v.plate)}</button>`}).join('');
+    return`<li class="jc" data-a="${esc(x.id)}"><div class="vh"><button class="jopen" data-key="${esc(x.id)}">${esc(x.name||'Assignment')}</button><span class="jstat">${jStatus(x)}</span></div>
+    <div class="sub">${esc(short(x.start.name))} → ${esc(short(x.end.name))}</div>
+    ${slider('card:'+x.id,'jv',plates)}<div class="sub">Tap a number plate to view that vehicle</div>
+    <div class="jprog">${jProgress(x)}</div><div class="sub">${tot} kg total · ${(x.dist/1000).toFixed(1)} km</div></li>`}).join(''):`<li class="empty">${PEND>0?'Finding road routes…':'No active assignments.'}</li>`);
+}
+
+$('#vlist').addEventListener('click',e=>{const mo=e.target.closest('[data-more]');if(mo){e.stopPropagation();openVehicle(mo.dataset.more);return}
+  const li=e.target.closest('[data-v]');if(li){select(li.dataset.v,null);go('live')}});
+$('#jlist').addEventListener('click',e=>{const li=e.target.closest('[data-a]'),a=li&&S.asg.get(li.dataset.a);
+  if(a){const p=e.target.closest('[data-jv]');select(p?p.dataset.jv:a.vids[0],a.id);go('live');if(RT[a.id])M.fitBounds(a.pts,{padding:[40,40]})}});
+
+/* assignment form */
+const F={start:null,end:null},RS={start:[],end:[]};
+const ferr=m=>$('#ferr').textContent=m||'';
+$('#jnew').onclick=()=>{
+  const f=$('#jf');f.hidden=!f.hidden;if(f.hidden)return;
+  const av=Object.values(S.veh).filter(v=>!v.aid);
+  $('#fv').innerHTML=av.length?av.map(v=>`<label class="chk"><input type="checkbox" value="${esc(v.id)}">${esc(v.name)} · ${esc(v.plate)} · cap ${esc(v.cap)} kg · fuel ${Math.round(v.fuel)}%</label>`).join(''):'<span class="sub">No vehicle available</span>';
+};
+function setPlace(w,p){F[w]=p;$('#in-'+w).value=short(p.name);$('#rs-'+w).innerHTML='';setPin(w,p)}
+async function find(w){
+  const t=$('#in-'+w).value.trim();if(!t)return;ferr('Searching…');
+  try{RS[w]=await (await fetch(CFG.geocode+encodeURIComponent(t))).json();ferr();
+    $('#rs-'+w).innerHTML=RS[w].length?RS[w].map((r,i)=>`<li><button data-r="${w}:${i}">${esc(r.display_name)}</button></li>`).join(''):'<li class="sub">No match found.</li>'}
+  catch(e){ferr('Place search failed. Check your internet connection.')}
+}
+function pickMode(w){S.pick=w;go('live');const h=$('#hint');h.hidden=false;h.textContent='Tap the map to set the '+(w==='start'?'start':'destination')}
+async function placePick(ll){
+  const w=S.pick;S.pick=null;$('#hint').hidden=true;
+  let name=ll.lat.toFixed(5)+', '+ll.lng.toFixed(5);
+  try{const j=await (await fetch(`${CFG.reverse}lat=${ll.lat}&lon=${ll.lng}`)).json();if(j.display_name)name=j.display_name}catch(e){}
+  setPlace(w,{lat:ll.lat,lon:ll.lng,name});go('jobs');
+}
+$('#jf').addEventListener('click',e=>{
+  const f=e.target.closest('[data-find]'),p=e.target.closest('[data-pick]'),r=e.target.closest('[data-r]');
+  if(f)find(f.dataset.find);else if(p)pickMode(p.dataset.pick);
+  else if(r){const[w,i]=r.dataset.r.split(':'),x=RS[w][+i];setPlace(w,{lat:+x.lat,lon:+x.lon,name:x.display_name})}
+});
+['start','end'].forEach(w=>$('#in-'+w).addEventListener('keydown',e=>{if(e.key==='Enter')find(w)}));
+let ASN=0;
+const getRoute=async(s,e,ms=10000)=>{
+  const q=`${s.lon},${s.lat};${e.lon},${e.lat}?overview=full&geometries=geojson`;
+  const ask=async base=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);
+    try{const r=(await (await fetch(base+q,{signal:ac.signal})).json()).routes;if(r&&r[0])return r[0];throw 0}finally{clearTimeout(tm)}};
+  try{return await Promise.any(CFG.routes.map(ask))}catch(x){return null}};     // ask every routing server at once
+const cachedRoute=async(s,e)=>{            // saved in the browser, so later loads are instant
+  const k='fp-route:'+[s.lat,s.lon,e.lat,e.lon].join(',');
+  try{const c=JSON.parse(localStorage.getItem(k));if(c)return c}catch(x){}
+  const r=await getRoute(s,e);
+  if(r)try{localStorage.setItem(k,JSON.stringify({distance:r.distance,duration:r.duration,geometry:r.geometry}))}catch(x){}
+  return r};
+$('#fgo').onclick=async()=>{
+  const btn=$('#fgo');if(btn.disabled)return;
+  const ids=[...document.querySelectorAll('#fv input:checked')].map(i=>i.value),load=Number($('#fl').value||0),start=F.start,end=F.end;
+  if(!ids.length)return ferr('Choose at least one available vehicle.');
+  if(!start||!end)return ferr('Set both a start and a destination.');
+  if(!Number.isFinite(load)||load<0)return ferr('Load must be 0 kg or more.');
+  const check=()=>{
+    const vs=ids.map(i=>S.veh[i]),busy=vs.find(v=>v.aid),dry=vs.find(v=>v.fuel<=0),over=vs.find(v=>load>v.cap);
+    return busy?busy.name+' is already on an assignment.':dry?dry.name+' is out of fuel.':over?`Load is over ${over.name}'s capacity (${over.cap} kg).`:''};
+  if(check())return ferr(check());
+  btn.disabled=true;
+  try{
+    ferr('Finding road route…');const r=await getRoute(start,end);
+    if(!r)return ferr('No road route found between these points.');
+    if(check())return ferr(check());                       // may have changed while the route was loading
+    const a={id:'a'+Date.now(),name:'Assignment '+(++ASN),vids:ids,loads:Object.fromEntries(ids.map(i=>[i,load])),start,end,pts:r.geometry.coordinates.map(c=>[c[1],c[0]]),dist:r.distance,dur:r.duration,status:'Assigned',progress:0,eta:Math.round(r.duration/60)};
+    try{await (Stream.assign&&Stream.assign(a))}catch(x){ASN--;return ferr('Could not save the assignment. Please try again.')}
+    S.asg.set(a.id,a);ids.forEach(i=>{S.veh[i].aid=a.id;logEv(i,'Assigned to '+a.name+' · '+short(start.name)+' → '+short(end.name),'info')});stats();clearPins();drawRoute(a);
+    F.start=F.end=null;['in-start','in-end','fl'].forEach(i=>$('#'+i).value='');ferr();$('#jf').hidden=true;jlist();
+  }finally{btn.disabled=false}
+};
+
+/* demo: two starter assignments with two vehicles each (only when running on the mock stream) */
+let PEND=2;
+const SEED=[
+  {name:'Assignment 1',vids:['v1','v2'],load:400,s:{lat:12.9779,lon:77.5724,name:'Majestic Bus Stand, Bengaluru'},e:{lat:12.9784,lon:77.6408,name:'Indiranagar, Bengaluru'}},
+  {name:'Assignment 2',vids:['v3','v4'],load:900,s:{lat:12.9308,lon:77.5838,name:'Jayanagar, Bengaluru'},e:{lat:12.9591,lon:77.6974,name:'Marathahalli, Bengaluru'}}];
+const SEEDPTS=[];
+async function seedOne(x){
+  let r;while(!(r=await cachedRoute(x.s,x.e)))await new Promise(k=>setTimeout(k,4000));   // keep trying until a real road route arrives (no straight lines)
+  const pts=r.geometry.coordinates.map(c=>[c[1],c[0]]),dist=r.distance;
+  const vids=x.vids.filter(i=>!S.veh[i]?.aid);PEND--;      // skip vehicles you have already assigned
+  if(!vids.length)return jlist();
+  const a={id:'seed-'+x.name.slice(-1),name:x.name,vids,loads:Object.fromEntries(vids.map(i=>[i,x.load])),start:x.s,end:x.e,pts,dist,dur:r.duration,status:'In progress',progress:0,eta:Math.round(r.duration/60)};
+  S.asg.set(a.id,a);Stream.assign(a);vids.forEach(i=>{if(S.veh[i])S.veh[i].aid=a.id;logEv(i,'Started '+a.name+' · '+short(x.s.name)+' → '+short(x.e.name),'info')});stats();drawRoute(a,false);SEEDPTS.push(...pts);jlist();M.fitBounds(SEEDPTS,{padding:[40,40]});
+}
+const seed=()=>{ASN=SEED.length;SEED.forEach(seedOne)};   // your trips are numbered after the demo ones
+
+/* add vehicle form */
+const verr=m=>$('#verr').textContent=m||'';
+$('#vnew').onclick=()=>{const f=$('#vf');f.hidden=!f.hidden};
+$('#vgo').onclick=async()=>{
+  const btn=$('#vgo');if(btn.disabled)return;
+  const g=i=>$('#'+i).value.trim(),plate=g('vp').toUpperCase(),model=g('vm'),cap=+g('vc'),driver=g('vd');
+  if(!plate||!model||!driver)return verr('Enter plate, model and driver name.');
+  if(!(cap>0))return verr('Enter a capacity above 0 kg.');
+  if(Object.values(S.veh).some(v=>v.plate.replace(/\s/g,'')===plate.replace(/\s/g,'')))return verr('A vehicle with this plate already exists.');
+  const fu=g('vfu')===''?100:+g('vfu');if(fu<0||fu>100)return verr('Fuel must be between 0 and 100.');
+  let v;btn.disabled=true;verr('Saving…');
+  try{v=await Stream.addVehicle({plate,model,type:g('vt'),fuelType:g('vft'),cap,driver,phone:g('vph'),fuel:fu,odo:Math.max(0,+g('vo')||0)})}catch(x){}
+  finally{btn.disabled=false}
+  if(!v||!v.id)return verr('Could not add the vehicle.');
+  ['vp','vm','vc','vd','vph','vfu','vo'].forEach(i=>$('#'+i).value='');verr();$('#vf').hidden=true;
+  S.veh[v.id]=S.veh[v.id]||v;if(Number.isFinite(S.veh[v.id].lat))mapVeh(S.veh[v.id]);stats();vlist();      // show it right away; telemetry keeps it updated
+};
+
+go('overview');list();vlist();jlist();Stream.start(H);if(Stream.demo)seed();
+
+</script>
+</body>
+</html>
