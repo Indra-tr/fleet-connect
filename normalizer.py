@@ -4,8 +4,8 @@ This module deliberately has no Kafka, asyncio or I/O dependencies so the
 mapping rules can be unit tested in isolation.
 
 It maps the raw fleet telemetry contract published on the input topic
-(``fleet.raw``) onto the stable normalized vehicle location contract published
-on the output topic (``fleet.assessed``).
+(``nova_fleet.raw``) onto the stable normalized vehicle location contract published
+on the output topic (``nova_fleet.assessed``).
 
 Stage 1 is pure pass-through normalization: no geofencing, no speeding
 detection and no alerting. Those are explicitly deferred to Stage 2.

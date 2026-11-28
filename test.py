@@ -90,8 +90,8 @@ BASE_ENV = {
     "KAFKA_BROKER_URL": "localhost:9092",
     "KAFKA_SASL_USERNAME": "svc-fleet",
     "KAFKA_SASL_PASSWORD": "s3cret",
-    "INPUT_TOPIC": "fleet.raw",
-    "OUTPUT_TOPIC": "fleet.assessed",
+    "INPUT_TOPIC": "nova_fleet.raw",
+    "OUTPUT_TOPIC": "nova_fleet.assessed",
     "CONSUMER_GROUP_ID": "fleet-telemetry-normalizer",
 }
 
@@ -101,7 +101,7 @@ def make_settings(**overrides):
     return transform_module.load_settings({**BASE_ENV, **overrides})
 
 
-def make_message(payload, topic="fleet.raw", partition=0, offset=1):
+def make_message(payload, topic="nova_fleet.raw", partition=0, offset=1):
     value = payload if isinstance(payload, (bytes, bytearray)) else json.dumps(payload).encode()
     return SimpleNamespace(topic=topic, partition=partition, offset=offset, value=value)
 
@@ -261,8 +261,8 @@ def test_normalize_event_does_not_mutate_input():
 @requires_aiokafka
 def test_load_settings_uses_defaults():
     settings = make_settings()
-    assert settings.input_topic == "fleet.raw"
-    assert settings.output_topic == "fleet.assessed"
+    assert settings.input_topic == "nova_fleet.raw"
+    assert settings.output_topic == "nova_fleet.assessed"
     assert settings.security_protocol == "SASL_PLAINTEXT"
     assert settings.sasl_mechanism == "SCRAM-SHA-512"
     assert settings.enable_auto_commit is False
@@ -295,8 +295,8 @@ def test_load_settings_allows_plaintext_without_sasl_credentials():
     env = {
         "KAFKA_BROKER_URL": "localhost:9092",
         "KAFKA_SECURITY_PROTOCOL": "PLAINTEXT",
-        "INPUT_TOPIC": "fleet.raw",
-        "OUTPUT_TOPIC": "fleet.assessed",
+        "INPUT_TOPIC": "nova_fleet.raw",
+        "OUTPUT_TOPIC": "nova_fleet.assessed",
         "CONSUMER_GROUP_ID": "g",
     }
     settings = transform_module.load_settings(env)
@@ -464,7 +464,7 @@ def test_handle_message_publishes_normalized_event():
 
     assert len(producer.sent) == 1
     topic, key, value = producer.sent[0]
-    assert topic == "fleet.assessed"
+    assert topic == "nova_fleet.assessed"
     assert key == b"TRUCK_004"
     assert json.loads(value) == EXPECTED_SAMPLE
     assert transform.stats == {"processed": 1, "skipped": 0, "failed": 0}
@@ -610,7 +610,7 @@ def test_run_processes_batch_then_stops_cleanly(monkeypatch):
     producer = FakeProducer()
     consumer = FakeConsumer()
     transform = transform_module.FleetTelemetryTransform(make_settings())
-    consumer.batches = {("fleet.raw", 0): [make_message(RAW_SAMPLE)]}
+    consumer.batches = {("nova_fleet.raw", 0): [make_message(RAW_SAMPLE)]}
     consumer.on_empty = transform.request_stop
 
     monkeypatch.setattr(transform_module, "AIOKafkaConsumer", lambda *a, **k: consumer)
@@ -632,7 +632,7 @@ def test_run_skips_bad_records_and_keeps_going(monkeypatch):
     consumer = FakeConsumer()
     transform = transform_module.FleetTelemetryTransform(make_settings())
     consumer.batches = {
-        ("fleet.raw", 0): [
+        ("nova_fleet.raw", 0): [
             make_message(b"garbage"),
             make_message({**RAW_SAMPLE, "asset_id": ""}),
             make_message(RAW_SAMPLE),

@@ -4,9 +4,9 @@ A Condense **custom transform** written in Python (asyncio). It consumes raw
 fleet telemetry JSON from the input topic, normalizes it into a stable vehicle
 location contract, and publishes the result to the output topic.
 
-* **Input topic:** `fleet.raw` (message key: `asset_id`)
-* **Output topic:** `fleet.assessed` (message key: `vehicle_id`)
-* **Trigger:** every valid input event read from `fleet.raw`
+* **Input topic:** `nova_fleet.raw` (message key: `asset_id`)
+* **Output topic:** `nova_fleet.assessed` (message key: `vehicle_id`)
+* **Trigger:** every valid input event read from `nova_fleet.raw`
 
 Stage 1 is **pure pass-through normalization**. Geofencing, speeding detection
 and alerting are explicitly deferred to Stage 2.
@@ -32,13 +32,13 @@ Dropped (not part of the normalized contract): `altitude_m`, `engine_rpm`,
 
 ### Worked example
 
-Input (`fleet.raw`):
+Input (`nova_fleet.raw`):
 
 ```json
 {"schema_version":"1.0","event_type":"fleet_telemetry","asset_id":"TRUCK_004","asset_type":"heavy_vehicle","device_id":"TCU_004","make_model":"Tata Signa 4825","timestamp":"2026-11-28T06:50:34.804Z","speed_kmh":77.61,"heading_deg":145.7,"altitude_m":912.4,"engine_rpm":1910,"engine_temp_c":93.44,"coolant_temp_c":88.21,"throttle_position_pct":44.87,"fuel_level_pct":42,"fuel_consumption_lph":8.88,"odometer_km":100758.07,"trip_distance_km":124.568,"ignition_on":true,"battery_voltage":13.85,"ambient_temp_c":31.5,"tyre_pressure_front_psi":98.3,"tyre_pressure_rear_psi":102.44,"gps":{"latitude":18.530119,"longitude":73.855202,"accuracy_m":4.85}}
 ```
 
-Output (`fleet.assessed`):
+Output (`nova_fleet.assessed`):
 
 ```json
 {"vehicle_id":"TRUCK_004","event_ts":"2026-11-28T06:50:34.804Z","latitude":18.530119,"longitude":73.855202,"speed_kph":77.61,"heading_deg":145.7,"accuracy_m":4.85,"fuel_level_pct":42,"ignition_on":true,"engine_temp_c":93.44,"odometer_km":100758.07,"device_id":"TCU_004","make_model":"Tata Signa 4825","asset_type":"heavy_vehicle","event_type":"fleet_telemetry","schema_version":"1.0"}
@@ -51,7 +51,7 @@ Output (`fleet.assessed`):
 | Situation | Behaviour |
 |---|---|
 | Duplicate events | Passed through unchanged. Last event per vehicle wins at the dashboard. |
-| Bad data (missing/empty `asset_id`, missing or non-numeric `gps.latitude` / `gps.longitude`, non-JSON payload) | Event is **skipped and logged**. Nothing is published to `fleet.assessed`. |
+| Bad data (missing/empty `asset_id`, missing or non-numeric `gps.latitude` / `gps.longitude`, non-JSON payload) | Event is **skipped and logged**. Nothing is published to `nova_fleet.assessed`. |
 | Publish failure | Retried with exponential backoff (`PRODUCER_RETRIES`, `RETRY_BACKOFF_SECONDS`). If every attempt fails the process exits non-zero so the platform restarts it and the uncommitted offsets are replayed. |
 | Replicas | 1 |
 
@@ -61,7 +61,7 @@ Output (`fleet.assessed`):
 the normalized event, and commits are batched (`COMMIT_BATCH_SIZE` /
 `COMMIT_INTERVAL_SECONDS`) for throughput. A crash between publish and commit
 can therefore produce a duplicate, never a silent loss. Consumers of
-`fleet.assessed` should be idempotent on `vehicle_id` + `event_ts`.
+`nova_fleet.assessed` should be idempotent on `vehicle_id` + `event_ts`.
 
 ---
 
@@ -77,8 +77,8 @@ See `env_variables.json` (platform schema) and `.env.example` (local template).
 | `KAFKA_SASL_MECHANISM` | String | `SCRAM-SHA-512` | Kafka SASL mechanism |
 | `KAFKA_SASL_USERNAME` | Password | — | Kafka SASL username |
 | `KAFKA_SASL_PASSWORD` | Password | — | Kafka SASL password |
-| `INPUT_TOPIC` | String | `fleet.raw` | Input Kafka topic |
-| `OUTPUT_TOPIC` | String | `fleet.assessed` | Output Kafka topic |
+| `INPUT_TOPIC` | String | `nova_fleet.raw` | Input Kafka topic |
+| `OUTPUT_TOPIC` | String | `nova_fleet.assessed` | Output Kafka topic |
 | `CONSUMER_GROUP_ID` | String | `fleet-telemetry-normalizer` | Kafka consumer group ID |
 | `AUTO_OFFSET_RESET` | String | `earliest` | Offset reset policy |
 | `ENABLE_AUTO_COMMIT` | Boolean | `false` | Enable Kafka auto commit |

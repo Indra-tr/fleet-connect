@@ -3,18 +3,21 @@
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+  PYTHONDONTWRITEBYTECODE=1 \
+  PIP_NO_CACHE_DIR=1 \
+  PIP_DISABLE_PIP_VERSION_CHECK=1 \
+  PIP_DEFAULT_TIMEOUT=120 \
+  PIP_RETRIES=10
 
 WORKDIR /app
 
 RUN groupadd --system --gid 10001 app \
- && useradd --system --uid 10001 --gid app --no-create-home app
+  && useradd --system --uid 10001 --gid app --no-create-home app
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
-
+RUN pip install --no-cache-dir --retries 10 --timeout 120 \
+  -i https://pypi.tuna.tsinghua.edu.cn/simple \
+  -r requirements.txt
 COPY normalizer.py transform.py ./
 
 USER app
