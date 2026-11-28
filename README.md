@@ -17,7 +17,7 @@ frontend/  dashboard (no build step); frontend/live.js connects it to the backen
    ```
 3. Open **http://localhost:8000/** (the backend serves `frontend/`, so there is no CORS or Live Server step).
 
-Other ways to open the UI
+Other ways to open the UI:
 - Live Server on `frontend/index.html`: it calls `http://localhost:8000` by default.
 - `?api=https://your-backend` points the page at another backend; `?demo` uses the built-in mock data.
 - No Kafka access yet? Start the backend with `KAFKA_DISABLED=1`; the UI loads but shows no vehicles.
