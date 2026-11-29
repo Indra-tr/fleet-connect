@@ -94,7 +94,7 @@ def _to_frontend(raw: Any) -> dict[str, Any] | None:
             "vehicle_id": str(asset_id),
             "latitude": lat,
             "longitude": lon,
-            "speed_kph": raw.get("speed_kmh"),
+            "speed_kph": raw.get("speed_kph", raw.get("speed_kmh", raw.get("speed"))),
             "event_ts": raw.get("timestamp"),
         }
     )
@@ -248,6 +248,14 @@ async def complete_assignment(assignment_id: str, body: dict[str, Any]) -> dict[
     if not a["pending"]:
         del assignments[assignment_id]
     return {"id": assignment_id, "remaining": len(a["pending"])}
+
+
+@app.post("/api/assignments/{assignment_id}/cancel")
+async def cancel_assignment(assignment_id: str) -> dict[str, Any]:
+    assignment = assignments.pop(assignment_id, None)
+    if assignment is None:
+        raise HTTPException(status_code=404, detail="Unknown assignment")
+    return {"id": assignment_id, "cancelled": True}
 
 
 def _alert_action(alert_id: str, action: str) -> dict[str, Any]:

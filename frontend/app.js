@@ -50,7 +50,7 @@ const sevOf=id=>{let s='';for(const a of vis())if(a.vid===id){if(a.sev==='high')
 
 function stats(){
   const vs=Object.values(S.veh),n=vis().filter(x=>!x.ack).length,p=v=>String(v).padStart(2,'0');
-  const act=vs.filter(v=>v.aid).length;                 // active = on an assignment, even if stopped for a moment
+  const act=vs.filter(v=>Number(v.speed)>1).length;     // active = live speed above 1 km/h
   $('#cT').textContent=p(vs.length);$('#cA').textContent=p(act);
   $('#cI').textContent=p(vs.length-act);$('#cL').textContent=p(n);
   $('#nveh').textContent=vs.length+' vehicles';$('#upd').textContent='Last update '+fmt(Date.now());
@@ -85,7 +85,7 @@ function detail(){
   const cells=jb?[cell('Speed',Math.round(v.speed)+' km/h'),cell('Fuel',Math.round(v.fuel)+'% · '+esc(v.fuelType)),cell('Load',esc(v.load+' / '+v.cap)+' kg'),cell('Behind ETA',Math.round(v.delay)+' min'),
       cell('Time to destination',eta<1?'< 1 min':Math.round(eta)+' min'),cell('Arrives at',fmt(Date.now()+eta*60000)),cell('Distance left',(jb.dist*(1-un.progress)/1000).toFixed(1)+' km'),cell('Trip progress',Math.round(un.progress*100)+'%'),
       cell('Odometer',Math.round(v.odo).toLocaleString()+' km'),cell('Status',esc(v.status)),cell('Destination',esc(short(jb.end.name)),1)]
-    :[cell('Fuel',Math.round(v.fuel)+'% · '+esc(v.fuelType)),cell('Capacity',esc(v.cap)+' kg'),cell('Odometer',Math.round(v.odo).toLocaleString()+' km'),cell('Status',esc(v.status))];
+    :[cell('Speed',Math.round(v.speed)+' km/h'),cell('Fuel',Math.round(v.fuel)+'% · '+esc(v.fuelType)),cell('Capacity',esc(v.cap)+' kg'),cell('Odometer',Math.round(v.odo).toLocaleString()+' km'),cell('Status',esc(v.status)),cell('Last update',fmt(v.ts||Date.now()))];
   setHTML($('#dbody'),`<div class="dh"><div><h3>${esc(v.name)}</h3><p>${esc(v.plate)} · ${esc(v.model)} · ${esc(v.driver)}</p></div><span class="pill ${s}">${s?'Needs attention':esc(v.status)}</span><button class="x" id="close" data-key="close" aria-label="Close">×</button></div>
   <div class="grid4">${cells.join('')}</div>
   ${as.length?`<div class="chips">${as.map(a=>`<span class="${a.sev}">${ic(a.type)}${T[a.type].n}</span>`).join('')}</div>`:''}
@@ -181,8 +181,28 @@ function vdetail(){
   <div class="dgrid">
    <div class="card"><h3>Vehicle overview</h3><div class="kvs">${kv('Vehicle ID',esc(v.name))}${kv('Registration',`<span class="plate">${esc(v.plate)}</span>`)}${kv('Model',esc(v.model))}${kv('Status',`<span class="pill ${s||(v.aid?'':'mut')}">${s?'Needs attention':esc(v.status)}</span>`)}${kv('Type',esc(v.type))}${kv('Capacity',esc(v.cap)+' kg')}</div></div>
    <div class="card"><h3>Driver details</h3><div class="kvs">${kv('Driver',esc(v.driver))}${kv('Driver ID',driverId(v))}${kv('Contact',esc(v.phone||'—'))}${kv('Shift',v.aid?'On Duty':'Standby',v.aid?'g':'')}</div></div>
-   <div class="card"><h3>Assigned route &amp; delivery</h3><div class="kvs">${kv('Assignment',jb?esc(jb.name||'Assignment'):'None')}${kv('Delivery point',jb?esc(short(jb.end.name)):'—')}${kv('Current location',Number.isFinite(v.lat)?v.lat.toFixed(4)+', '+v.lon.toFixed(4):'—')}${kv('Estimated arrival',jb?(eta<1?'&lt; 1 min':fmt(Date.now()+eta*60000)+' · '+Math.round(eta)+' min'):'—')}${kv('Distance left',jb?(jb.dist*(1-un.progress)/1000).toFixed(1)+' km':'—')}${kv('Trip progress',jb?`<span style="display:inline-flex;align-items:center;gap:6px">${Math.round(un.progress*100)}%<span style="display:inline-block;width:80px;height:6px;background:var(--b2,#e5e7eb);border-radius:3px;overflow:hidden"><span style="display:block;height:100%;width:${Math.round(un.progress*100)}%;background:var(--acc,#3b82f6);border-radius:3px"></span></span></span>`:'—')}${v.tripDist!=null?kv('Trip distance',v.tripDist.toFixed(1)+' km'):''}</div></div>
-   <div class="card"><h3>Fuel &amp; telemetry</h3><div class="kvs"><div class="kv fuelrow"><div><small>Fuel level</small><b>${f}%</b></div><div class="trk"><i class="${v.fuel<15?'bad':'ok'}" style="width:${Math.max(0,Math.min(100,v.fuel))}%"></i></div></div>${kv('Fuel type',esc(v.fuelType))}${kv('Consumption',v.fuelType==='Electric'?(Number.isFinite(v.consumption)?v.consumption.toFixed(1):'18.0')+' kWh/100 km':v.fuelType==='CNG'?(Number.isFinite(v.consumption)?v.consumption.toFixed(1):'7.5')+' kg/100 km':(Number.isFinite(v.consumption)?v.consumption.toFixed(1):'10.0')+' L/h')}${kv('Engine temp',(Number.isFinite(v.engineTemp)?Math.round(v.engineTemp):32)+' °C')}${kv('Odometer',Math.round(v.odo).toLocaleString()+' km')}${kv('Speed',Math.round(v.speed)+' km/h')}${kv('Load',esc(v.load+' / '+v.cap)+' kg')}${v.ignition!=null?kv('Ignition',`<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:${v.ignition?'#22c55e':'#ef4444'};box-shadow:0 0 4px ${v.ignition?'#22c55e':'#ef4444'}"></span>${v.ignition?'On':'Off'}</span>`):''}</div></div>
+   <div class="card"><h3>Assigned route &amp; delivery</h3><div class="kvs">${kv('Assignment',jb?esc(jb.name||'Assignment'):'None')}${kv('Delivery point',jb?esc(short(jb.end.name)):'—')}${kv('Current location',Number.isFinite(v.lat)?v.lat.toFixed(4)+', '+v.lon.toFixed(4):'—')}${kv('Estimated arrival',jb?(eta<1?'< 1 min':fmt(Date.now()+eta*60000)+' · '+Math.round(eta)+' min'):'—')}${kv('Distance left',jb?(jb.dist*(1-un.progress)/1000).toFixed(1)+' km':'—')}${kv('Trip progress',jb?Math.round(un.progress*100)+'%':'—')}</div></div>
+   <div class="card"><h3>Fuel &amp; telemetry</h3><div class="kvs">
+    <div class="kv fuelrow"><div><small>Fuel level</small><b>${f}%</b></div><div class="trk"><i class="${v.fuel<15?'bad':'ok'}" style="width:${Math.max(0,Math.min(100,v.fuel))}%"></i></div></div>
+    ${kv('Fuel type',esc(v.fuelType))}
+    ${kv('Fuel consumption',Number.isFinite(v.fuelRateLph)?v.fuelRateLph.toFixed(1)+' L/h':v.fuelType==='Electric'?(Number.isFinite(v.consumption)?v.consumption.toFixed(1):'18.0')+' kWh/100 km':v.fuelType==='CNG'?(Number.isFinite(v.consumption)?v.consumption.toFixed(1):'7.5')+' kg/100 km':(Number.isFinite(v.consumption)?v.consumption.toFixed(1):'10.0')+' km/L')}
+    ${kv('Engine temperature',Number.isFinite(v.engineTemp)?v.engineTemp.toFixed(1)+' °C':'—')}
+    ${kv('Coolant temperature',Number.isFinite(v.coolantTemp)?v.coolantTemp.toFixed(1)+' °C':'—')}
+    ${kv('Engine RPM',Number.isFinite(v.engineRpm)?Math.round(v.engineRpm).toLocaleString()+' rpm':'—')}
+    ${kv('Throttle',Number.isFinite(v.throttlePct)?v.throttlePct.toFixed(1)+'%':'—')}
+    ${kv('Odometer',Math.round(v.odo).toLocaleString()+' km')}
+    ${kv('Trip distance',Number.isFinite(v.tripDistanceKm)?v.tripDistanceKm.toFixed(1)+' km':'—')}
+    ${kv('Speed',Math.round(v.speed)+' km/h')}${kv('Heading',Number.isFinite(v.headingDeg)?v.headingDeg.toFixed(1)+'°':'—')}
+    ${kv('Altitude',Number.isFinite(v.altitudeM)?v.altitudeM.toFixed(1)+' m':'—')}
+    ${kv('Ambient temperature',Number.isFinite(v.ambientTempC)?v.ambientTempC.toFixed(1)+' °C':'—')}
+    ${kv('Battery voltage',Number.isFinite(v.batteryVoltage)?v.batteryVoltage.toFixed(2)+' V':'—')}
+    ${kv('Ignition',v.ignitionOn===true?'On':v.ignitionOn===false?'Off':'—')}
+    ${kv('Front tyre pressure',Number.isFinite(v.tyrePressureFrontPsi)?v.tyrePressureFrontPsi.toFixed(1)+' psi':'—')}
+    ${kv('Rear tyre pressure',Number.isFinite(v.tyrePressureRearPsi)?v.tyrePressureRearPsi.toFixed(1)+' psi':'—')}
+    ${kv('GPS accuracy',Number.isFinite(v.gpsAccuracyM)?v.gpsAccuracyM.toFixed(1)+' m':'—')}
+    ${kv('Load',esc(v.load+' / '+v.cap)+' kg')}${kv('Last update',fmt(v.ts||Date.now()))}
+   </div></div>
+   <div class="card"><h3>Device &amp; event</h3><div class="kvs">${kv('Device ID',esc(v.deviceId||'—'))}${kv('Asset type',esc(v.assetType||v.type||'—'))}${kv('Event type',esc(v.eventType||'—'))}</div></div>
   </div>
   <div class="card"><h3>Recent alerts &amp; activity</h3>${ev.length?`<ul class="evl">${ev.map(e=>`<li><i class="dot ${e.tag}"></i><time>${fmt(e.ts)}</time><span class="t">${esc(e.text)}</span><span class="tag ${e.tag}">${TAGN[e.tag]}</span></li>`).join('')}</ul>`:'<p class="sub">No alerts or activity yet for this vehicle.</p>'}</div>`);
 }

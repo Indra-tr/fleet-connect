@@ -10,21 +10,21 @@
    printed to the browser console as "[FleetConnect] first raw event". */
 const Live=(()=>{
   const API=String(CFG.api||'').replace(/\/+$/,'');
-  const LIM={speed:80,fuel:15,idleSec:60,offRouteM:250,delayMin:5};   // alert thresholds
+  const LIM={speed:70,fuel:15,idleSec:60,offRouteM:250,delayMin:5};   // alert thresholds
 
   /* raw field names to try, in order (top level first, then one level of nested objects) */
   const ALIAS={
     name:['vehicle_name','name'],
     plate:['plate','license_plate','number_plate','registration','registration_number','vehicle_number'],
     model:['make_model','model','vehicle_model'],
-    type:['asset_type','vehicle_type','type'],
+    type:['asset_type','vehicle_type'],
     driver:['driver','driver_name'],
     phone:['driver_phone','phone'],
     fuel:['fuel_level_pct','fuel_level','fuel_percent','fuel_pct','fuel_percentage'],
     fuelType:['fuel_type'],
-    consumption:['fuel_consumption_lph','fuel_consumption','consumption'],
-    engineTemp:['engine_temp_c','engine_temp','engine_temperature','coolant_temp_c','coolant_temp'],
-    odo:['odometer_km','odometer','odo'],
+    consumption:['fuel_consumption','consumption'],
+    engineTemp:['engine_temp','engine_temperature','engine_temp_c','coolant_temp'],
+    odo:['odometer','odometer_km','odo'],
     cap:['capacity','capacity_kg','cap'],
   };
 
@@ -39,10 +39,9 @@ const Live=(()=>{
   const num=x=>{const n=typeof x==='string'&&x.trim()!==''?Number(x):x;return typeof n==='number'&&Number.isFinite(n)?n:null};
   function pick(raw,keys){
     for(const k of keys)if(raw[k]!=null&&!isObj(raw[k]))return raw[k];
-    for(const g in raw){if(!isObj(raw[g]))continue;for(const k of keys)if(raw[g][k]!=null&&!isObj(raw[g][k]))return raw[g][k]}
+    for(const g in raw){if(g==='gps'||!isObj(raw[g]))continue;for(const k of keys)if(raw[g][k]!=null&&!isObj(raw[g][k]))return raw[g][k]}
     return null;
   }
-  const fmtType=s=>String(s||'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())||'Vehicle';
   function toMs(t){
     if(t==null||t==='')return Date.now();
     const n=Number(t);if(Number.isFinite(n))return n<1e12?n*1000:n;     // seconds or milliseconds
@@ -90,7 +89,7 @@ const Live=(()=>{
     if(!logged){logged=true;console.info('[FleetConnect] first raw event',raw)}
     const id=String(raw.vehicle_id),m=META[id]||{},st=ST[id]=ST[id]||{ema:0,idleSince:null,active:{},fuel:null};
     const ts=toMs(raw.event_ts),lat=raw.latitude,lon=raw.longitude;
-    const speed=Math.max(0,num(raw.speed_kph)??num(pick(raw,['speed']))??0);
+    const speed=Math.max(0,num(raw.speed_kph)??num(raw.speed_kmh)??num(pick(raw,['speed','speed_kph','speed_kmh']))??0);
     st.ema=st.ema?st.ema*.9+speed*.1:speed;
     st.idleSince=speed>0?null:(st.idleSince??ts);
 
@@ -107,21 +106,30 @@ const Live=(()=>{
     }
     const aid=k.done?null:k.aid;
     const str=(keys,d)=>{const v=pick(raw,keys);return v==null||v===''?(m[keys[0]]??d):String(v)};
-    // derive a readable name and plate from asset_id when the simulator doesn't send them
-    const assetId=String(raw.vehicle_id||id);
-    const derivedName=m.name||(assetId.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()));
-    const derivedPlate=m.plate||(assetId.replace(/_/g,'-'));
     const t={
-      id,name:str(ALIAS.name,derivedName),plate:String(pick(raw,ALIAS.plate)??derivedPlate),
-      model:str(ALIAS.model,'—'),type:fmtType(pick(raw,ALIAS.type)||m.type),driver:str(ALIAS.driver,'—'),phone:str(ALIAS.phone,''),
+      id,name:str(ALIAS.name,m.name||id),plate:String(pick(raw,ALIAS.plate)??m.plate??id),
+      model:str(ALIAS.model,'—'),type:str(ALIAS.type,'Vehicle'),driver:str(ALIAS.driver,'—'),phone:str(ALIAS.phone,''),
       fuel,fuelType:str(ALIAS.fuelType,'Diesel'),
-      consumption:num(pick(raw,ALIAS.consumption))??0,engineTemp:Math.round(num(pick(raw,ALIAS.engineTemp))??0),
+      consumption:num(pick(raw,ALIAS.consumption))??0,
+      fuelRateLph:num(pick(raw,['fuel_consumption_lph'])),
+      engineTemp:num(pick(raw,ALIAS.engineTemp))??0,
+      coolantTemp:num(pick(raw,['coolant_temp_c'])),
+      engineRpm:num(pick(raw,['engine_rpm'])),
+      throttlePct:num(pick(raw,['throttle_position_pct'])),
+      headingDeg:num(pick(raw,['heading_deg'])),
+      altitudeM:num(pick(raw,['altitude_m'])),
+      tripDistanceKm:num(pick(raw,['trip_distance_km'])),
+      ignitionOn:pick(raw,['ignition_on']),
+      batteryVoltage:num(pick(raw,['battery_voltage'])),
+      ambientTempC:num(pick(raw,['ambient_temp_c'])),
+      tyrePressureFrontPsi:num(pick(raw,['tyre_pressure_front_psi'])),
+      tyrePressureRearPsi:num(pick(raw,['tyre_pressure_rear_psi'])),
+      gpsAccuracyM:num(isObj(raw.gps)?raw.gps.accuracy_m:null),
+      eventType:raw.event_type??'—',assetType:raw.asset_type??'—',deviceId:raw.device_id??'—',
       load:aid?(LOAD[id]||0):0,cap:num(pick(raw,ALIAS.cap))??m.cap??1000,odo:num(pick(raw,ALIAS.odo))??m.odo??0,
       status:fuelKnown&&fuel<=0?'Out of fuel':aid?'En route':speed>0?'Moving':'Available',
-      aid,progress:k.progress,lat,lon,speed:Math.round(speed),delay:k.delay,
-      idle:st.idleSince==null?0:Math.max(0,(ts-st.idleSince)/60000),onRoute:!k.off,ts,
-      ignition:raw.ignition_on??null,
-      tripDist:num(raw.trip_distance_km)??null};
+      aid,progress:k.progress,lat,lon,speed,delay:k.delay,
+      idle:st.idleSince==null?0:Math.max(0,(ts-st.idleSince)/60000),onRoute:!k.off,ts};
     H.telemetry(t);
     if(aid)H.assignment({id:aid,vid:id,status:'In progress',progress:k.progress,eta:k.eta});
     evalAlerts(t,st,k.off,fuelKnown);
@@ -157,6 +165,12 @@ const Live=(()=>{
     start(h){H=h;restore().finally(connect)},
     // each call throws if the request fails, so the page can show an error
     async assign(a){await post('/api/assignments',a);register(a)},
+    async cancel(id){
+      await post('/api/assignments/'+encodeURIComponent(id)+'/cancel');
+      const g=ASG[id];
+      if(g)g.a.vids.forEach(vid=>{if(AID[vid]===id){delete AID[vid];delete LOAD[vid]}});
+      delete ASG[id];
+    },
     async addVehicle(o){const v=await (await post('/api/vehicles',o)).json();META[v.id]=v;return v},
     ack(id){return post('/api/alerts/'+encodeURIComponent(id)+'/ack')},
     resolve(id){return post('/api/alerts/'+encodeURIComponent(id)+'/resolve')},

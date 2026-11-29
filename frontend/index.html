@@ -32,8 +32,8 @@
     <section class="view" id="view-overview">
       <div class="cards">
         <div class="sc"><small>Total Vehicles</small><b id="cT">00</b><span>Across all fleet</span></div>
-        <div class="sc"><small>Active Vehicles</small><b id="cA" class="g">00</b><span>Vehicles on an assignment</span></div>
-        <div class="sc"><small>Idle Vehicles</small><b id="cI" class="o">00</b><span>Vehicles without an assignment</span></div>
+        <div class="sc"><small>Active Vehicles</small><b id="cA" class="g">00</b><span>Currently moving</span></div>
+        <div class="sc"><small>Idle Vehicles</small><b id="cI" class="o">00</b><span>Currently stopped</span></div>
         <div class="sc"><small>Active Alerts</small><b id="cL" class="r">00</b><span>Unresolved alerts</span></div>
       </div>
       <div class="card"><h3>Live Fleet Tracking</h3><p><span id="nveh">0 vehicles</span> · <span id="upd">Last update just now</span></p>
@@ -120,6 +120,11 @@ const Mock={
       Object.assign(v,{aid:a.id,status:'En route',load:(a.loads&&a.loads[id])||0,route:build(a.pts),d:0,mode:'ok',idle:0,delay:0,off:0,left:0});
       [v.lat,v.lon]=a.pts[0]})            // demo simplification: vehicle starts at the start point
   },
+  cancel(id){
+    this.veh.forEach(v=>{if(v.aid!==id)return;
+      Object.assign(v,{aid:null,status:'Available',load:0,route:null,d:0,mode:'ok',speed:0,target:0,delay:0,idle:0,off:0,left:0});
+    });
+  },
   ack(id){},
   resolve(id){},
   mk(o,i){return{id:o.id||'v'+Date.now()+i,name:o.name||'Vehicle '+String(i+1).padStart(2,'0'),plate:o.plate,model:o.model,type:o.type,cap:o.cap,fuelType:o.fuelType,rate:o.rate||({Electric:.7,CNG:.9,Petrol:1.1}[o.fuelType]||1),driver:o.driver,phone:o.phone||'+91 00000 00000',
@@ -165,7 +170,7 @@ const Mock={
         }
         h.telemetry({id:v.id,name:v.name,plate:v.plate,model:v.model,type:v.type,driver:v.driver,phone:v.phone,fuel:v.fuel,fuelType:v.fuelType,consumption:v.consumption,engineTemp:Math.round(v.engineTemp),load:v.load,cap:v.cap,odo:v.odo,status:v.status,aid:v.aid,progress:v.route?v.d/v.route.total:0,lat:v.lat,lon:v.lon,speed:Math.round(v.speed),delay:v.delay,idle:v.idle/60,onRoute:!v.off,ts});
         const rules={
-          speeding:[v.speed>80,'high','Speed '+Math.round(v.speed)+' km/h, limit 80'],
+          speeding:[v.speed>70,'high','Speed '+Math.round(v.speed)+' km/h, limit 70'],
           idle:[!!v.aid&&v.fuel>0&&v.idle>=60,'med','Stopped with engine on'],
           route:[v.off>0,'high','Off the planned route'],
           delay:[v.delay>1,'med','Over 1 min behind ETA'],
@@ -229,6 +234,14 @@ $('#view-alerts').innerHTML=`<div class="ac">
   </div>
   <div class="ac-panel">
     <h3>Alert queue</h3><p>Newest alerts first${demo?' · All events are synthetic':''}</p>
+    <div class="ac-filters" aria-label="Alert filters">
+      <label>Alert type
+        <select id="acTypeFilter"><option value="all">All types</option><option value="speeding">Speeding</option><option value="idle">Idling</option><option value="route">Off route</option><option value="delay">Running late</option><option value="fuel">Low fuel</option></select>
+      </label>
+      <label>Status
+        <select id="acStatusFilter"><option value="all">All statuses</option><option value="open">Open</option><option value="ack">Acknowledged</option><option value="resolved">Resolved</option></select>
+      </label>
+    </div>
     <div class="ac-scroll"><table class="ac-table"><thead><tr><th>ALERT ID</th><th>TIME</th><th>VEHICLE</th><th>ALERT TYPE</th><th>SEVERITY</th><th>STATUS</th></tr></thead><tbody id="acRows"></tbody></table></div>
     <div class="ac-bar"><div id="acSel" aria-live="polite"></div><div class="ac-btns"><button id="acMapBtn" class="ac-map">View on map</button><button id="acAckBtn" class="ac-ack">Acknowledge</button><button id="acResBtn" class="ac-res">Resolve</button></div></div>
   </div></div>`;
@@ -240,7 +253,12 @@ const setText=(s,t)=>{const e=$(s);if(e.textContent!==t)e.textContent=t};
 const dur=ms=>{const s=Math.round(ms/1000);return s<60?s+'s':Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s'};
 
 function alertCenter(){
-  const rows=S.log.filter(r=>P.prefs[r.type]!==false).sort((x,y)=>(y.ts-x.ts)||(y.no-x.no));
+  const type=$('#acTypeFilter')?.value||'all',status=$('#acStatusFilter')?.value||'all';
+  const rank={high:3,med:2,low:1};
+  const rows=S.log.filter(r=>P.prefs[r.type]!==false)
+    .filter(r=>type==='all'||r.type===type)
+    .filter(r=>status==='all'||r.status===status)
+    .sort((x,y)=>(rank[y.sev]||0)-(rank[x.sev]||0)||(y.ts-x.ts)||(y.no-x.no));
   const p=n=>String(n).padStart(2,'0'),count=s=>rows.filter(r=>r.status===s).length;
   const today=new Date().toDateString(),res=rows.filter(r=>r.resAt&&new Date(r.resAt).toDateString()===today),auto=res.filter(r=>r.by==='auto').length;
   const times=rows.map(r=>{const t=r.ackAt||(r.by==='dispatcher'?r.resAt:null);return t?Math.max(0,t-r.ts):null}).filter(t=>t!==null);
@@ -275,6 +293,8 @@ $('#acRows').addEventListener('click',e=>{
   if(m){select(m.dataset.map,null);go('live');return}
   const tr=e.target.closest('[data-no]');if(tr){S.alSel=+tr.dataset.no;alertCenter()}});
 $('#acRows').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[data-no]')){e.preventDefault();e.target.click()}});
+$('#acTypeFilter').addEventListener('change',alertCenter);
+$('#acStatusFilter').addEventListener('change',alertCenter);
 setInterval(()=>{if(S.view==='alerts')alertCenter()},30000);   // keeps "today" correct after midnight
 
 /* ===== analytics ===== */
@@ -381,6 +401,7 @@ const pinIcon=l=>L.divIcon({className:'',html:`<div class="pin">${l}</div>`,icon
 function mapVeh(t){
   if(MK[t.id])MK[t.id].setLatLng([t.lat,t.lon]);
   else{MK[t.id]=L.marker([t.lat,t.lon],{icon:vIcon(t,'')}).addTo(M).on('click',()=>select(t.id));mapPaint()}
+  MK[t.id].bindPopup(`<b>${esc(t.name||t.id)}</b><br>${esc(t.plate||'')}<br>${Math.round(t.speed||0)} km/h · ${esc(t.status||'Unknown')}<br>Last update ${fmt(t.ts||Date.now())}`,{closeButton:false});
 }
 function mapPaint(){for(const id in MK){const s=sevOf(id);MK[id].setIcon(vIcon(S.veh[id],s+(S.sel===id?' sel':'')+(S.focus&&!s&&S.sel!==id?' dim':'')))}}
 function setPin(w,p){if(PIN[w])M.removeLayer(PIN[w]);PIN[w]=L.marker([p.lat,p.lon],{icon:pinIcon(w==='start'?'A':'B')}).addTo(M)}
@@ -427,7 +448,7 @@ function vlist(){
     return`<li class="vc" data-v="${esc(v.id)}" data-key="${esc(v.id)}" tabindex="0" role="button"><div class="vh"><span class="plate">${esc(v.plate)}</span><span class="pill ${s||(v.aid?'':'mut')}">${s?'Needs attention':esc(v.status)}</span></div>
     <b>${esc(v.name)}</b><span class="sub">${esc(v.model)} · ${esc(v.type)} · ${esc(v.driver)}</span>
     ${bar('Fuel',v.fuel,v.fuel<15?'bad':'ok',Math.round(v.fuel)+'% · '+esc(v.fuelType))}${bar('Load',v.load/v.cap*100,'',esc(v.load+' / '+v.cap)+' kg')}
-    <div class="vfoot"><span class="sub">Odometer ${Math.round(v.odo).toLocaleString()} km${v.aid?' · '+Math.round(v.speed)+' km/h':''}</span><button class="more" data-more="${esc(v.id)}" data-key="more:${esc(v.id)}" aria-label="More details for ${esc(v.name)}">More ›</button></div></li>`}).join(''));
+    <div class="vfoot"><span class="sub">Speed ${Math.round(v.speed)} km/h · Odometer ${Math.round(v.odo).toLocaleString()} km</span><button class="more" data-more="${esc(v.id)}" data-key="more:${esc(v.id)}" aria-label="More details for ${esc(v.name)}">More ›</button></div></li>`}).join(''));
 }
 let JSIG=null;
 const jStatus=x=>`<span class="pill ${x.status==='Completed'?'mut':''}">${x.status==='Completed'?'Completed':x.status==='Assigned'?'Starting':'In progress'}</span>`;
@@ -442,7 +463,7 @@ function jlist(){
   setHTML($('#jlist'),a.length?a.map(x=>{
     const tot=x.vids.reduce((s,i)=>s+((x.loads&&x.loads[i])||0),0);
     const plates=x.vids.map(i=>{const v=info(i);return`<button class="plate" data-jv="${esc(i)}" data-key="${esc(x.id+'/'+i)}" title="View ${esc(v.name)}">${esc(String(v.name).slice(-2))} · ${esc(v.plate)}</button>`}).join('');
-    return`<li class="jc" data-a="${esc(x.id)}"><div class="vh"><button class="jopen" data-key="${esc(x.id)}">${esc(x.name||'Assignment')}</button><span class="jstat">${jStatus(x)}</span></div>
+    return`<li class="jc" data-a="${esc(x.id)}"><div class="vh"><button class="jopen" data-key="${esc(x.id)}">${esc(x.name||'Assignment')}</button><span class="jstat">${jStatus(x)}</span><button class="jcancel" data-cancel="${esc(x.id)}">Cancel assignment</button></div>
     <div class="sub">${esc(short(x.start.name))} → ${esc(short(x.end.name))}</div>
     ${slider('card:'+x.id,'jv',plates)}<div class="sub">Tap a number plate to view that vehicle</div>
     <div class="jprog">${jProgress(x)}</div><div class="sub">${tot} kg total · ${(x.dist/1000).toFixed(1)} km</div></li>`}).join(''):`<li class="empty">${PEND>0?'Finding road routes…':'No active assignments.'}</li>`);
@@ -450,8 +471,29 @@ function jlist(){
 
 $('#vlist').addEventListener('click',e=>{const mo=e.target.closest('[data-more]');if(mo){e.stopPropagation();openVehicle(mo.dataset.more);return}
   const li=e.target.closest('[data-v]');if(li){select(li.dataset.v,null);go('live')}});
-$('#jlist').addEventListener('click',e=>{const li=e.target.closest('[data-a]'),a=li&&S.asg.get(li.dataset.a);
+$('#jlist').addEventListener('click',e=>{
+  const cancel=e.target.closest('[data-cancel]');
+  if(cancel){e.stopPropagation();cancelAssignment(cancel.dataset.cancel,cancel);return}
+  const li=e.target.closest('[data-a]'),a=li&&S.asg.get(li.dataset.a);
   if(a){const p=e.target.closest('[data-jv]');select(p?p.dataset.jv:a.vids[0],a.id);go('live');if(RT[a.id])M.fitBounds(a.pts,{padding:[40,40]})}});
+
+async function cancelAssignment(id,button){
+  const a=S.asg.get(id);
+  if(!a||button.disabled)return;
+  button.disabled=true;button.textContent='Cancelling…';
+  try{
+    await Stream.cancel(id);
+    S.asg.delete(id);dropRoute(id);
+    a.vids.forEach(vid=>{
+      const v=S.veh[vid];if(!v||(!Stream.demo&&v.aid!==id))return;
+      v.aid=null;v.load=0;v.status=v.speed>1?'Moving':'Available';
+      if(Stream.demo){v.route=null;v.d=0;v.mode='ok';v.target=0;v.delay=0;v.idle=0;v.off=0}
+      logEv(vid,'Assignment cancelled · '+(a.name||'Assignment'),'info');
+    });
+    if(S.sel&&a.vids.includes(S.sel))select(null);
+    stats();vlist();jlist();
+  }catch(e){button.disabled=false;button.textContent='Retry cancel';button.title='Could not cancel assignment. Try again.'}
+}
 
 /* assignment form */
 const F={start:null,end:null},RS={start:[],end:[]};
@@ -464,16 +506,28 @@ $('#jnew').onclick=()=>{
 function setPlace(w,p){F[w]=p;$('#in-'+w).value=short(p.name);$('#rs-'+w).innerHTML='';setPin(w,p)}
 async function find(w){
   const t=$('#in-'+w).value.trim();if(!t)return;ferr('Searching…');
-  try{RS[w]=await (await fetch(CFG.geocode+encodeURIComponent(t))).json();ferr();
-    $('#rs-'+w).innerHTML=RS[w].length?RS[w].map((r,i)=>`<li><button data-r="${w}:${i}">${esc(r.display_name)}</button></li>`).join(''):'<li class="sub">No match found.</li>'}
+  try{
+    const r=await fetch(CFG.geocode+encodeURIComponent(t)+'&countrycodes=in&addressdetails=1');
+    if(!r.ok)throw new Error('Place search request failed: '+r.status);
+    const matches=await r.json();
+    RS[w]=Array.isArray(matches)?matches.filter(x=>x.address?.country_code?.toLowerCase()==='in'):[];
+    ferr();
+    $('#rs-'+w).innerHTML=RS[w].length?RS[w].map((x,i)=>`<li><button data-r="${w}:${i}">${esc(x.display_name)}</button></li>`).join(''):'<li class="sub">No places found in India.</li>'}
   catch(e){ferr('Place search failed. Check your internet connection.')}
 }
-function pickMode(w){S.pick=w;go('live');const h=$('#hint');h.hidden=false;h.textContent='Tap the map to set the '+(w==='start'?'start':'destination')}
+function inIndia(lat,lon){return lat>=6.5&&lat<=37.7&&lon>=68&&lon<=97.5}
+function pickMode(w){S.pick=w;go('live');const h=$('#hint');h.hidden=false;h.textContent='Tap a location in India to set the '+(w==='start'?'start':'destination')}
 async function placePick(ll){
   const w=S.pick;S.pick=null;$('#hint').hidden=true;
-  let name=ll.lat.toFixed(5)+', '+ll.lng.toFixed(5);
-  try{const j=await (await fetch(`${CFG.reverse}lat=${ll.lat}&lon=${ll.lng}`)).json();if(j.display_name)name=j.display_name}catch(e){}
-  setPlace(w,{lat:ll.lat,lon:ll.lng,name});go('jobs');
+  if(!inIndia(ll.lat,ll.lng)){ferr('Choose a location inside India.');go('jobs');return}
+  try{
+    const r=await fetch(`${CFG.reverse}format=jsonv2&addressdetails=1&lat=${ll.lat}&lon=${ll.lng}`);
+    if(!r.ok)throw new Error('Reverse geocoding failed: '+r.status);
+    const j=await r.json();
+    if(j.address?.country_code?.toLowerCase()!=='in'){ferr('Choose a location inside India.');go('jobs');return}
+    setPlace(w,{lat:ll.lat,lon:ll.lng,name:j.display_name||ll.lat.toFixed(5)+', '+ll.lng.toFixed(5)});
+    ferr();go('jobs');
+  }catch(e){ferr('Could not verify this location. Please try again.');go('jobs')}
 }
 $('#jf').addEventListener('click',e=>{
   const f=e.target.closest('[data-find]'),p=e.target.closest('[data-pick]'),r=e.target.closest('[data-r]');
